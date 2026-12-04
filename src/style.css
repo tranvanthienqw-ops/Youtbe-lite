@@ -10,3 +10,38 @@
 .music-page{max-width:1000px;margin:auto}.music-search{display:flex;align-items:center;gap:10px;margin:22px 0;padding:8px 10px 8px 14px;background:#151923;border:1px solid #303644;border-radius:12px;color:#9ba4b5}.music-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;font-size:12px}.music-search button,.music-play{display:flex;align-items:center;justify-content:center;gap:7px;background:#ff5267;color:#fff;border:0;border-radius:9px;padding:10px 13px;font-size:11px;font-weight:700}.music-list{display:flex;flex-direction:column;gap:9px}.music-track{display:flex;align-items:center;gap:13px;padding:10px;background:#151923;border:1px solid #292f3c;border-radius:12px;min-width:0}.music-track.playing{border-color:#a84b5c;background:#211923}.music-track>img{width:58px;height:58px;object-fit:cover;border-radius:8px;background:#252a35}.music-track-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.music-track-info b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.music-track-info span,.music-track-info a{font-size:10px;color:#929bad}.music-track-info a{color:#ff8998;text-decoration:none}.music-play{flex-shrink:0}.music-now{position:sticky;bottom:12px;display:flex;align-items:center;gap:14px;margin-top:18px;padding:12px;background:#22202b;border:1px solid #74404d;border-radius:13px;box-shadow:0 12px 35px #0009}.music-now>div{display:flex;flex-direction:column;gap:4px;min-width:110px;flex:1}.music-now b{font-size:11px}.music-now span{font-size:10px;color:#a5adbb}.music-now audio{width:min(55%,380px);height:38px}.music-now>button{background:none;border:0;color:#c1c7d2}.music-credit{color:#7e8798;font-size:10px;line-height:1.6;margin-top:18px}
 @media(max-width:700px){.music-search{gap:7px;padding:7px 8px}.music-search button{padding:9px;font-size:10px;white-space:nowrap}.music-track{gap:9px;padding:8px}.music-track>img{width:48px;height:48px}.music-track-info b{font-size:10px}.music-track-info span,.music-track-info a{font-size:9px}.music-play{padding:9px;font-size:10px}.music-now{bottom:68px;gap:8px;flex-wrap:wrap}.music-now>div{min-width:0}.music-now audio{order:3;width:100%}}
 
+
+/* Mobile viewport and safe-area fixes */
+html{width:100%;min-height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden;overscroll-behavior-x:none}
+body{width:100%;min-width:320px;min-height:100%;overflow-x:hidden}
+#root,.app{width:100%;max-width:100%;min-height:100vh;min-height:100svh}
+img,iframe,video{max-width:100%}
+button,a,input,select{touch-action:manipulation}
+@supports(height:100dvh){.app{min-height:100dvh}.sidebar{height:calc(100dvh - 76px)} }
+@media(max-width:700px){
+  .topbar{position:sticky;top:0;left:0;right:0;width:100%;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-top:env(safe-area-inset-top);height:calc(62px + env(safe-area-inset-top));}
+  .sidebar{top:calc(62px + env(safe-area-inset-top));height:calc(100dvh - 62px - env(safe-area-inset-top));padding-top:18px;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+  .main{width:100%;max-width:100%;min-width:0;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+  .hero{width:100%;min-width:0;gap:10px}
+  .hero>div:first-child{min-width:0}
+  .hero h1{overflow-wrap:anywhere;line-height:1.15}
+  .sectionhead,.chips,.grid,.music-page,.watch{width:100%;min-width:0}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:17px}
+  .video,.videoinfo,.music-track-info{min-width:0;max-width:100%}
+  .videotitle{overflow-wrap:anywhere}
+  .player{width:100%;max-width:100%;aspect-ratio:16/9;height:auto}
+  .watchinfo{min-width:0;gap:12px}
+  .mobilebar{height:calc(62px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);left:0;right:0;width:100%;}
+  .music-now{max-width:100%;min-width:0;bottom:calc(68px + env(safe-area-inset-bottom))}
+  .music-now audio{max-width:100%}
+  .overlay{padding: max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));overflow-y:auto;align-items:center}
+  .modal{max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto}
+}
+@media(max-width:360px){
+  .brand{font-size:13px}.brandmark{width:28px;height:25px}
+  .topbar{gap:7px;padding-left:9px;padding-right:9px}
+  .search{margin-left:0;gap:5px;padding:0 8px}
+  .search input{font-size:10px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .hero{padding:18px 15px}
+}
