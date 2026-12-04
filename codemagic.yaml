@@ -1,0 +1,42 @@
+workflows:
+  ios-unsigned-check:
+    name: YouTube Lite iOS - unsigned build
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd native-ios
+          xcodegen generate
+      - name: Build for iPhone (unsigned)
+        script: |
+          cd native-ios
+          xcodebuild \
+            -project YouTubeLite.xcodeproj \
+            -scheme YouTubeLite \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Build for iOS Simulator
+        script: |
+          cd native-ios
+          xcodebuild \
+            -project YouTubeLite.xcodeproj \
+            -scheme YouTubeLite \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+    artifacts:
+      - native-ios/YouTubeLite.xcodeproj/**
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/Products/Release-iphoneos/*.app
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/Products/Debug-iphonesimulator/*.app
+      - /tmp/xcodebuild_logs/*.log
