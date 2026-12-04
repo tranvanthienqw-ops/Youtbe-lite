@@ -1,4 +1,4 @@
-const CACHE_NAME = 'youtube-lite-shell-v1';
+﻿const CACHE_NAME = 'youtube-lite-shell-v2';
 const APP_SHELL = [
   '/',
   '/index.html',

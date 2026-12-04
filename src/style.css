@@ -45,3 +45,11 @@ button,a,input,select{touch-action:manipulation}
   .grid{grid-template-columns:minmax(0,1fr)}
   .hero{padding:18px 15px}
 }
+
+/* iPhone standalone: keep the status-bar area outside the app header */
+@media(max-width:700px){
+  .topbar{height:62px!important;min-height:62px;box-sizing:border-box;padding-top:0!important;align-items:center;position:sticky;top:0;z-index:30;background:#0b0d12;}
+  .topbar .search{position:relative;z-index:31;min-width:0;flex:1;visibility:visible;opacity:1;}
+  .topbar .brand,.topbar>.iconbtn{flex-shrink:0;}
+  .main{scroll-margin-top:62px;}
+}
