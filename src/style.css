@@ -53,3 +53,13 @@ button,a,input,select{touch-action:manipulation}
   .topbar .brand,.topbar>.iconbtn{flex-shrink:0;}
   .main{scroll-margin-top:62px;}
 }
+
+.related-section{margin:30px 0 20px;padding-top:20px;border-top:1px solid #252a35}
+.related-heading{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.related-heading h2{font-size:17px;margin:0}
+.related-heading span{font-size:10px;color:#81899a}
+.related-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.related-video .videoinfo{padding-top:8px}
+.related-video .videotitle{font-size:11px;min-height:38px}
+.related-state{display:flex;align-items:center;gap:9px;min-height:64px;color:#8d95a5;font-size:11px}
+@media(max-width:700px){.related-section{margin-top:24px;padding-top:16px}.related-heading{flex-direction:column;gap:4px}.related-heading h2{font-size:16px}.related-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}.related-video .videotitle{font-size:10px;min-height:44px}}
