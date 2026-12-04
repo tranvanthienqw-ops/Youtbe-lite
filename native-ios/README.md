@@ -24,7 +24,7 @@ open YouTubeLite.xcodeproj
 Select the YouTubeLite target, set your Apple Development Team under Signing & Capabilities, connect your iPhone, then Build & Run.
 
 ## Important
-- Background playback is intended for the native Jamendo audio player, not YouTube's embedded player.
+- The native WKWebView activates the iOS playback audio session after a user interaction and enables inline media playback; this requests background audio support for compatible embedded media. YouTube embeds remain subject to YouTube and iOS playback restrictions, so lock-screen playback is not guaranteed for every video.
 - iOS may stop playback if the user force-quits the app.
 - The Jamendo Client ID is public application configuration. Never embed a Jamendo Client Secret in the app.
 - Verify each track's license and Jamendo's current API/usage terms before redistribution or commercial use.

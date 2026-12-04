@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import UIKit
+import AVFoundation
 
 struct ContentView: View {
     @EnvironmentObject private var audioPlayer: BackgroundAudioPlayer
@@ -14,7 +15,7 @@ struct ContentView: View {
                 .tag(0)
 
             JamendoMusicView()
-                .tabItem { Label("Nhạc nền", systemImage: "headphones") }
+                .tabItem { Label("Background Music", systemImage: "headphones") }
                 .tag(1)
         }
         .tint(Color(red: 1, green: 0.30, blue: 0.40))
@@ -42,17 +43,60 @@ struct ContentView: View {
 }
 
 struct YouTubeWebView: UIViewRepresentable {
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
-        let webView = WKWebView()
+        let contentController = WKUserContentController()
+        let bridgeScript = WKUserScript(
+            source: """
+            (function () {
+                if (window.__youtubeBackgroundAudioBridgeInstalled) return;
+                window.__youtubeBackgroundAudioBridgeInstalled = true;
+                const notifyNative = function () {
+                    try {
+                        window.webkit.messageHandlers.youtubeBackgroundAudio.postMessage("user-interaction");
+                    } catch (_) {}
+                };
+                document.addEventListener("click", notifyNative, true);
+                document.addEventListener("touchend", notifyNative, { capture: true, passive: true });
+            })();
+            """,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        contentController.addUserScript(bridgeScript)
+        contentController.add(context.coordinator, name: "youtubeBackgroundAudio")
+
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController = contentController
+        configuration.allowsInlineMediaPlayback = true
+
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        context.coordinator.webView = webView
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 11/255, green: 13/255, blue: 18/255, alpha: 1)
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.load(URLRequest(url: URL(string: "https://youtube-lite-kappa.vercel.app")!))
         return webView
     }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
-}
 
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKScriptMessageHandler {
+        weak var webView: WKWebView?
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "youtubeBackgroundAudio" else { return }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .moviePlayback, options: [])
+                try session.setActive(true)
+            } catch {
+                NSLog("Unable to activate background movie audio: %@", error.localizedDescription)
+            }
+        }
+    }
+}
 struct JamendoMusicView: View {
     @EnvironmentObject private var audioPlayer: BackgroundAudioPlayer
     @State private var query = "lofi"
@@ -65,7 +109,7 @@ struct JamendoMusicView: View {
             VStack(spacing: 14) {
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Tìm bài hát, nghệ sĩ...", text: $query)
+                    TextField("Search songs or artists...", text: $query)
                         .submitLabel(.search)
                         .onSubmit { Task { await search() } }
                     Button { Task { await search() } } label: {
@@ -75,7 +119,7 @@ struct JamendoMusicView: View {
                 }
                 .padding(12).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
 
-                if isLoading { ProgressView("Đang tìm nhạc...") }
+                if isLoading { ProgressView("Searching music...") }
                 if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.red) }
 
                 List(tracks) { track in
@@ -92,7 +136,7 @@ struct JamendoMusicView: View {
                             Text(track.name).font(.subheadline.weight(.semibold)).lineLimit(2)
                             Text(track.artist_name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             if let license = track.license_ccurl {
-                                Link("Xem giấy phép", destination: URL(string: license)!)
+                                Link("View license", destination: URL(string: license)!)
                                     .font(.caption2)
                             }
                         }
@@ -109,7 +153,7 @@ struct JamendoMusicView: View {
                 .listStyle(.plain)
             }
             .padding(.horizontal, 14)
-            .navigationTitle("Nhạc nền")
+            .navigationTitle("Background Music")
             .task { if tracks.isEmpty { await search() } }
         }
     }
@@ -122,6 +166,6 @@ struct JamendoMusicView: View {
         errorMessage = nil
         defer { isLoading = false }
         do { tracks = try await JamendoService.search(term) }
-        catch { errorMessage = "Không thể tải nhạc: \(error.localizedDescription)" }
+        catch { errorMessage = "Unable to load music: \(error.localizedDescription)" }
     }
 }
