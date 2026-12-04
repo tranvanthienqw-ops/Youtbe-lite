@@ -1,6 +1,6 @@
 workflows:
-  ios-unsigned-check:
-    name: YouTube Lite iOS - unsigned build
+  ios-free-sideload:
+    name: YouTube Lite iOS - unsigned IPA for free sideloading
     max_build_duration: 60
     instance_type: mac_mini_m2
     triggering:
@@ -19,32 +19,42 @@ workflows:
           brew install xcodegen
       - name: Generate Xcode project
         script: |
-          cd native-ios
+          cd "$CM_BUILD_DIR/native-ios"
           xcodegen generate
-      - name: Build for iPhone (unsigned)
+      - name: Build unsigned iOS archive
         script: |
-          cd native-ios
+          set -e
           xcodebuild \
-            -project YouTubeLite.xcodeproj \
+            -project "$CM_BUILD_DIR/native-ios/YouTubeLite.xcodeproj" \
             -scheme YouTubeLite \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
+            -archivePath "$CM_BUILD_DIR/build/YouTubeLite.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: Build for iOS Simulator
+            archive
+      - name: Package complete app as unsigned IPA
         script: |
-          cd native-ios
-          xcodebuild \
-            -project YouTubeLite.xcodeproj \
-            -scheme YouTubeLite \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          set -e
+          APP_PATH="$CM_BUILD_DIR/build/YouTubeLite.xcarchive/Products/Applications/YouTubeLite.app"
+          STAGING="$CM_BUILD_DIR/ipa-staging"
+          OUTPUT="$CM_BUILD_DIR/artifacts"
+          IPA_PATH="$OUTPUT/YouTubeLite-unsigned.ipa"
+
+          test -d "$APP_PATH" || { echo "ERROR: archived .app not found at $APP_PATH"; exit 1; }
+          test -f "$APP_PATH/Info.plist" || { echo "ERROR: Info.plist missing"; exit 1; }
+
+          rm -rf "$STAGING" "$OUTPUT"
+          mkdir -p "$STAGING/Payload" "$OUTPUT"
+          ditto "$APP_PATH" "$STAGING/Payload/YouTubeLite.app"
+          cd "$STAGING"
+          ditto -c -k --sequesterRsrc --keepParent Payload "$IPA_PATH"
+
+          echo "Created IPA:"
+          ls -lh "$IPA_PATH"
+          echo "IPA contents:"
+          unzip -l "$IPA_PATH" | head -40
     artifacts:
-      - native-ios/YouTubeLite.xcodeproj/**
-      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/Products/Release-iphoneos/*.app
-      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/Products/Debug-iphonesimulator/*.app
+      - artifacts/*.ipa
+      - build/YouTubeLite.xcarchive/Products/Applications/*.app
       - /tmp/xcodebuild_logs/*.log
