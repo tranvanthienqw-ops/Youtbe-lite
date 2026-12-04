@@ -9,7 +9,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            YouTubeWebView()
+            YouTubeWebView(audioPlayer: audioPlayer)
                 .ignoresSafeArea(edges: .bottom)
                 .tabItem { Label("YouTube", systemImage: "play.rectangle.fill") }
                 .tag(0)
@@ -20,11 +20,11 @@ struct ContentView: View {
         }
         .tint(Color(red: 1, green: 0.30, blue: 0.40))
         .safeAreaInset(edge: .bottom) {
-            if let track = audioPlayer.currentTrack {
+            if audioPlayer.hasCurrentItem {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(track.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text(track.artist_name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(audioPlayer.nowPlayingTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(audioPlayer.nowPlayingArtist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Button { audioPlayer.togglePlayback() } label: {
@@ -43,7 +43,9 @@ struct ContentView: View {
 }
 
 struct YouTubeWebView: UIViewRepresentable {
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    let audioPlayer: BackgroundAudioPlayer
+
+    func makeCoordinator() -> Coordinator { Coordinator(audioPlayer: audioPlayer) }
 
     func makeUIView(context: Context) -> WKWebView {
         let contentController = WKUserContentController()
@@ -52,20 +54,32 @@ struct YouTubeWebView: UIViewRepresentable {
             (function () {
                 if (window.__youtubeBackgroundAudioBridgeInstalled) return;
                 window.__youtubeBackgroundAudioBridgeInstalled = true;
-                const notifyNative = function () {
-                    try {
-                        window.webkit.messageHandlers.youtubeBackgroundAudio.postMessage("user-interaction");
-                    } catch (_) {}
+                window.YouTubeFutureBackgroundAudio = {
+                    play: function (item) {
+                        window.webkit.messageHandlers.backgroundAudio.postMessage({
+                            action: "play",
+                            url: item.url,
+                            title: item.title || "Audio",
+                            artist: item.artist || ""
+                        });
+                    },
+                    pause: function () {
+                        window.webkit.messageHandlers.backgroundAudio.postMessage({ action: "pause" });
+                    },
+                    resume: function () {
+                        window.webkit.messageHandlers.backgroundAudio.postMessage({ action: "resume" });
+                    },
+                    stop: function () {
+                        window.webkit.messageHandlers.backgroundAudio.postMessage({ action: "stop" });
+                    }
                 };
-                document.addEventListener("click", notifyNative, true);
-                document.addEventListener("touchend", notifyNative, { capture: true, passive: true });
             })();
             """,
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
         contentController.addUserScript(bridgeScript)
-        contentController.add(context.coordinator, name: "youtubeBackgroundAudio")
+        contentController.add(context.coordinator, name: "backgroundAudio")
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = contentController
@@ -84,19 +98,40 @@ struct YouTubeWebView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKScriptMessageHandler {
         weak var webView: WKWebView?
+        private let audioPlayer: BackgroundAudioPlayer
+
+        init(audioPlayer: BackgroundAudioPlayer) {
+            self.audioPlayer = audioPlayer
+        }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.name == "youtubeBackgroundAudio" else { return }
-            do {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .moviePlayback, options: [])
-                try session.setActive(true)
-            } catch {
-                NSLog("Unable to activate background movie audio: %@", error.localizedDescription)
+            guard message.name == "backgroundAudio",
+                  message.frameInfo.isMainFrame,
+                  message.frameInfo.request.url?.host == "youtube-lite-kappa.vercel.app",
+                  let body = message.body as? [String: Any],
+                  let action = body["action"] as? String else { return }
+
+            Task { @MainActor in
+                switch action {
+                case "play":
+                    guard let url = body["url"] as? String else { return }
+                    let title = body["title"] as? String ?? "Audio"
+                    let artist = body["artist"] as? String ?? ""
+                    audioPlayer.playExternal(urlString: url, title: title, artist: artist)
+                case "pause":
+                    audioPlayer.pause()
+                case "resume":
+                    audioPlayer.resume()
+                case "stop":
+                    audioPlayer.stop()
+                default:
+                    break
+                }
             }
         }
     }
 }
+
 struct JamendoMusicView: View {
     @EnvironmentObject private var audioPlayer: BackgroundAudioPlayer
     @State private var query = "lofi"

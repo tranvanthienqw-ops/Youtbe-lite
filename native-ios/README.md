@@ -8,6 +8,24 @@ Native iOS companion for the existing YouTube Lite PWA.
 - AVPlayer playback using Jamendo's returned audio stream URL.
 - AVAudioSession playback category and Background Audio capability.
 - Lock Screen / Control Center metadata and play/pause commands.
+- A restricted WKWebView-to-native bridge for HTTPS audio streams from the app's own page. The bridge accepts play, pause, resume, and stop actions and hands the stream to AVPlayer.
+
+## Web-to-native audio bridge
+
+The main page at `youtube-lite-kappa.vercel.app` can call:
+
+```js
+window.YouTubeFutureBackgroundAudio.play({
+  url: "https://licensed-provider.example/audio-stream.mp3",
+  title: "Track title",
+  artist: "Artist name"
+});
+window.YouTubeFutureBackgroundAudio.pause();
+window.YouTubeFutureBackgroundAudio.resume();
+window.YouTubeFutureBackgroundAudio.stop();
+```
+
+Only use direct HTTPS audio URLs that the provider permits the app to play. The native bridge checks that messages come from the app's main page and rejects non-HTTPS URLs. YouTube video IDs and embed URLs are not audio stream URLs and cannot be passed to this bridge.
 
 ## Build requirements
 - macOS with Xcode 15 or newer.
