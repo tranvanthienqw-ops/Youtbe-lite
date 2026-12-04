@@ -7,7 +7,7 @@ const FALLBACK_INSTANCES = [
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const timeoutFetch = (url, ms = 10000, extra = {}) => fetch(url, {
-  headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', ...extra },
+  headers: { 'User-Agent': UA, 'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.8', ...extra },
   signal: AbortSignal.timeout(ms)
 });
 
@@ -53,8 +53,8 @@ function textOf(value) {
 
 function fromYouTubeRenderer(item) {
   const thumbs = item.thumbnail?.thumbnails || [];
-  const title = textOf(item.title) || 'Video YouTube';
-  const author = textOf(item.ownerText) || textOf(item.shortBylineText) || 'Kênh YouTube';
+  const title = textOf(item.title) || 'YouTube video';
+  const author = textOf(item.ownerText) || textOf(item.shortBylineText) || 'YouTube channel';
   const durationText = textOf(item.lengthText);
   const parts = durationText.split(':').map(Number);
   const lengthSeconds = parts.length ? parts.reduce((total, n) => total * 60 + (Number.isFinite(n) ? n : 0), 0) : 0;
@@ -70,17 +70,54 @@ function fromYouTubeRenderer(item) {
   };
 }
 
-async function searchYouTube(q) {
-  const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q);
+async function searchYouTube(q, language = 'vi') {
+  const url = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&gl=VN&hl=' + language;
   const response = await timeoutFetch(url, 12000);
   if (!response.ok) throw new Error('YouTube returned ' + response.status);
   const html = await response.text();
   const data = extractInitialData(html);
   const videos = collectVideoRenderers(data).map(fromYouTubeRenderer).filter(v => v.videoId).slice(0, 24);
-  return { videos, source: 'YouTube' };
+  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)/)?.[1];
+  const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)/)?.[1] || '2.20261202.10.00';
+  const token = findContinuationToken(data);
+  if (!videos.length && !token && language === 'vi') return searchYouTube(q, 'en');
+  return { videos, source: 'YouTube', continuation: token && apiKey ? { token, apiKey, clientVersion } : null };
 }
 
-async function searchInvidious(q) {
+function findContinuationToken(root) {
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    const token = node.continuationCommand?.token || node.nextContinuationData?.continuation || node.continuationEndpoint?.continuationCommand?.token;
+    if (token) return token;
+    for (const value of Object.values(node)) if (value && typeof value === 'object') stack.push(value);
+  }
+  return null;
+}
+
+async function searchYouTubeContinuation(cursor) {
+  let token = cursor.token;
+  let videos = [];
+  let nextToken = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch('https://www.youtube.com/youtubei/v1/search?key=' + encodeURIComponent(cursor.apiKey), {
+      method: 'POST',
+      headers: { 'User-Agent': UA, 'Content-Type': 'application/json', 'Origin': 'https://www.youtube.com', 'Referer': 'https://www.youtube.com/' },
+      body: JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: cursor.clientVersion || '2.20261202.10.00' } }, continuation: token }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw new Error('YouTube continuation returned ' + response.status);
+    const payload = await response.json();
+    videos = collectVideoRenderers(payload).map(fromYouTubeRenderer).filter(v => v.videoId).slice(0, 24);
+    nextToken = findContinuationToken(payload);
+    if (videos.length || !nextToken) break;
+    token = nextToken;
+  }
+  return { videos, source: 'YouTube', continuation: nextToken ? { ...cursor, token: nextToken } : null };
+}
+
+async function searchInvidious(q, page = 1) {
   let instances = FALLBACK_INSTANCES;
   try {
     const registryRes = await timeoutFetch('https://api.invidious.io/instances.json?sort_by=health', 3500);
@@ -95,7 +132,7 @@ async function searchInvidious(q) {
   } catch {}
 
   const attempts = instances.map(async base => {
-    const url = base + '/api/v1/search?q=' + encodeURIComponent(q) + '&type=video&page=1';
+    const url = base + '/api/v1/search?q=' + encodeURIComponent(q) + '&type=video&page=' + page + '&region=VN';
     const response = await timeoutFetch(url, 8500);
     if (!response.ok) throw new Error(base + ' returned ' + response.status);
     const payload = await response.json();
@@ -104,8 +141,8 @@ async function searchInvidious(q) {
       .slice(0, 24)
       .map(item => ({
         videoId: item.videoId,
-        title: item.title || 'Video YouTube',
-        author: item.author || item.authorName || 'Kênh YouTube',
+        title: item.title || 'YouTube video',
+        author: item.author || item.authorName || 'YouTube channel',
         viewCount: Number(item.viewCount || 0),
         lengthSeconds: Number(item.lengthSeconds || 0),
         videoThumbnails: [{ url: item.videoThumbnails?.find(thumb => thumb.quality === 'medium')?.url || item.videoThumbnails?.[0]?.url || 'https://i.ytimg.com/vi/' + item.videoId + '/hqdefault.jpg' }]
@@ -126,19 +163,29 @@ export default async function handler(req, res) {
   }
 
   const q = String(req.query?.q || '').trim().slice(0, 180);
-  if (!q) return res.status(400).json({ error: 'Vui lòng nhập từ khóa tìm kiếm.' });
+  const page = Math.max(1, Math.min(20, Number.parseInt(req.query?.page || '1', 10) || 1));
+  if (!q) return res.status(400).json({ error: 'Please enter a search term.' });
 
   try {
     let result;
-    try {
-      result = await searchYouTube(q);
-    } catch {
-      result = await searchInvidious(q);
+    let cursor = null;
+    if (req.query?.continuation) {
+      try { cursor = JSON.parse(String(req.query.continuation)); } catch { return res.status(400).json({ error: 'Invalid continuation token.' }); }
+      if (!cursor?.token || !cursor?.apiKey) return res.status(400).json({ error: 'Invalid continuation token.' });
+      result = await searchYouTubeContinuation(cursor);
     }
-    return res.status(200).json(result);
+    else if (page > 1) result = await searchInvidious(q, page);
+    else {
+      try { result = await searchYouTube(q); }
+      catch { result = await searchInvidious(q, 1); }
+      // Occasionally YouTube returns a continuation shell before the first batch of video cards.
+      // Consume that first continuation so the client never receives an empty first page.
+      if (!(result.videos || []).length && result.continuation) result = await searchYouTubeContinuation(result.continuation);
+    }
+    return res.status(200).json({ ...result, page, hasMore: (result.videos || []).length > 0 && (result.continuation ? true : (result.videos || []).length >= 18) });
   } catch {
     return res.status(503).json({
-      error: 'Không thể kết nối các nguồn tìm kiếm lúc này. Vui lòng thử lại sau ít phút.',
+      error: 'Search sources are unavailable right now. Please try again in a few minutes.',
       fallbackUrl: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q)
     });
   }

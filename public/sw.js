@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'youtube-lite-shell-v2';
+﻿const CACHE_NAME = 'youtube-future-shell-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -55,3 +55,4 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+

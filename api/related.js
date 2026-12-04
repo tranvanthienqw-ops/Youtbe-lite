@@ -10,8 +10,8 @@ function normalize(item) {
   if (!item?.videoId || item.type && item.type !== 'video') return null;
   return {
     videoId: item.videoId,
-    title: item.title || 'Video YouTube',
-    author: item.author || item.authorName || 'Kênh YouTube',
+    title: item.title || 'YouTube video',
+    author: item.author || item.authorName || 'YouTube channel',
     viewCount: Number(item.viewCount || 0),
     lengthSeconds: Number(item.lengthSeconds || 0),
     videoThumbnails: [{
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
   const id = String(req.query?.id || '').trim();
-  if (!/^[\w-]{11}$/.test(id)) return res.status(400).json({ error: 'Video ID không hợp lệ.' });
+  if (!/^[\w-]{11}$/.test(id)) return res.status(400).json({ error: 'Invalid video ID.' });
 
   const attempts = INSTANCES.map(async base => {
     const response = await fetch(base + '/api/v1/videos/' + id + '/related', {
@@ -48,5 +48,5 @@ export default async function handler(req, res) {
   const results = await Promise.allSettled(attempts);
   const match = results.find(result => result.status === 'fulfilled');
   if (match) return res.status(200).json({ videos: match.value, source: 'Invidious' });
-  return res.status(200).json({ videos: [], source: null, message: 'Chưa lấy được video tương tự.' });
+  return res.status(200).json({ videos: [], source: null, message: 'No related videos found.' });
 }

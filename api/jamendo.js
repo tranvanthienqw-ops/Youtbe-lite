@@ -1,7 +1,7 @@
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
   const q = String(req.query.q || '').trim().slice(0, 100);
-  if (!q) return res.status(400).json({ error: 'Vui lòng nhập tên bài hát hoặc nghệ sĩ.' });
+  if (!q) return res.status(400).json({ error: 'Please enter a song title or artist.' });
   const clientId = '7b9b4e4e';
   const url = new URL('https://api.jamendo.com/v3.0/tracks/');
   url.search = new URLSearchParams({
@@ -21,6 +21,6 @@ export default async function handler(req, res) {
     }));
     return res.status(200).json({ tracks });
   } catch (error) {
-    return res.status(502).json({ error: error.message || 'Không thể kết nối Jamendo.' });
+    return res.status(502).json({ error: error.message || 'Could not connect to Jamendo.' });
   }
 }
