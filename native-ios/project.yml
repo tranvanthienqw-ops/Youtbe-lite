@@ -1,0 +1,25 @@
+name: YouTubeLite
+options:
+  bundleIdPrefix: com.thien
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  YouTubeLite:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Supporting/Info.plist
+      properties:
+        CFBundleDisplayName: YouTube Lite
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thien.youtubelite
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        GENERATE_INFOPLIST_FILE: YES
