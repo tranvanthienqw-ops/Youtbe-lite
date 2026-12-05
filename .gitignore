@@ -9,3 +9,8 @@ native-ios/YouTubeLite.xcodeproj/
 .vercel
 .env*
 !.env.example
+
+# Playwright artifacts
+test-results/
+playwright-report/
+playwright/.cache/

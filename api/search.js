@@ -163,7 +163,7 @@ export default async function handler(req, res) {
   }
 
   const q = String(req.query?.q || '').trim().slice(0, 180);
-  const page = Math.max(1, Math.min(20, Number.parseInt(req.query?.page || '1', 10) || 1));
+  const page = Math.max(1, Math.min(100, Number.parseInt(req.query?.page || '1', 10) || 1));
   if (!q) return res.status(400).json({ error: 'Please enter a search term.' });
 
   try {
