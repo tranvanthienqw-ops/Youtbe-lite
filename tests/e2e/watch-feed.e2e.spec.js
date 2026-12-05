@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+﻿import { test, expect } from '@playwright/test';
 
 const video = (videoId, title, author = 'Test Artist') => ({
   videoId, title, author, viewCount: 1200, lengthSeconds: 120,
@@ -43,8 +43,16 @@ test('Home search opens Watch with selected video and related continuous feed', 
   await selectedResult.click();
 
   await expect(page.getByLabel('Vertical video feed')).toBeVisible();
-  await expect(page.getByTitle('Selected topic - Original video')).toBeVisible();
+  const firstPlayer = page.getByTitle('Selected topic - Original video');
+  await expect(firstPlayer).toBeVisible();
+  await expect.poll(async () => firstPlayer.getAttribute('src')).toContain('autoplay=1');
+  await expect.poll(async () => firstPlayer.getAttribute('src')).toContain('mute=1');
   await expect(page.locator('.swipe-counter').first()).toContainText('1 /');
+  await page.getByRole('button', { name: 'Unmute' }).first().click();
+  await expect.poll(async () => page.getByTitle('Selected topic - Original video').getAttribute('src')).toContain('enablejsapi=1');
+  await expect(page.getByTitle('Selected topic - Original video')).toHaveAttribute('src', /mute=1/);
+  await expect(page.getByRole('button', { name: 'Tap to play with sound' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mute' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add favorite' }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'More playback options' }).first()).toBeVisible();
 
@@ -52,6 +60,9 @@ test('Home search opens Watch with selected video and related continuous feed', 
   await expect.poll(async () => feed.locator('.swipe-slide').count()).toBeGreaterThanOrEqual(4);
   await feed.evaluate(node => { node.scrollTop = node.clientHeight; node.dispatchEvent(new Event('scroll')); });
   await expect(page.getByTitle('Related video one')).toBeVisible();
+  await expect.poll(async () => page.getByTitle('Related video one').getAttribute('src')).toContain('autoplay=1');
+  await expect.poll(async () => page.getByTitle('Related video one').getAttribute('src')).toContain('mute=1');
+  await expect.poll(async () => page.getByTitle('Related video one').getAttribute('src')).toContain('mute=1');
 
   await expect.poll(async () => feed.locator('.swipe-slide').count()).toBeGreaterThanOrEqual(6);
   await expect(page.getByText('More topic suggestion')).toBeVisible();

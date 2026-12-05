@@ -503,3 +503,6 @@ html,body{overflow-x:clip}
 .layout:has(.watch-tab-main){max-width:none;width:100%;}
 .layout:has(.watch-tab-main)>.sidebar{display:none;}
 .layout:has(.watch-tab-main)>.watch-tab-main{max-width:none;width:100%;flex:1;}
+
+.swipe-audio-unlock{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 18px;border:1px solid #ffffff70;border-radius:24px;background:#111d;color:#fff;font-weight:800;font-size:13px;box-shadow:0 8px 28px #0009;white-space:nowrap}
+.swipe-audio-unlock:active{transform:translate(-50%,-50%) scale(.97)}
